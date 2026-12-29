@@ -1,4 +1,4 @@
-// All that the page shows, as one object. Without its own arguments it prints the object, so the server can make it in another process.
+// What the page shows. As a program it prints the times of CI, because these take some seconds and the server makes them in another process.
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -24,18 +24,17 @@ function readWorkflow(repository, workflow, runs) {
   };
 }
 
-const readResults = () => !existsSync(RESULTS) ? [] : readdirSync(RESULTS).filter(name => name.endsWith('.json')).map(file => {
+/** The benchmarks and profiles, the newest first. */
+export const readResults = () => !existsSync(RESULTS) ? [] : readdirSync(RESULTS).filter(name => name.endsWith('.json')).map(file => {
   const {cases, ...result} = JSON.parse(readFileSync(join(RESULTS, file), 'utf8'));
   return {file, ...result, cases: cases?.map(({name, rounds: [before, after]}) => ({name, rounds: before.length, rows: after ? compareRounds(before, after) :
     Object.keys(before[0]).map(value => ({name: value, before: median(before.map(round => round[value]))}))}))};
 }).sort((one, other) => other.created.localeCompare(one.created));
 
-export const readState = () => ({
-  ci: Object.keys(REPOSITORIES).flatMap(repository => {
-    const runs = loadRuns(repository).filter(({branch}) => SHARED.includes(branch));
-    return Object.entries(Object.groupBy(runs, run => run.workflow)).map(([workflow, own]) => readWorkflow(repository, workflow, own));
-  }).sort((one, other) => other.runs - one.runs),
-  results: readResults()
-});
+/** The workflows of both repositories, those with the most runs first. */
+export const readCi = () => Object.keys(REPOSITORIES).flatMap(repository => {
+  const runs = loadRuns(repository).filter(({branch}) => SHARED.includes(branch));
+  return Object.entries(Object.groupBy(runs, run => run.workflow)).map(([workflow, own]) => readWorkflow(repository, workflow, own));
+}).sort((one, other) => other.runs - one.runs);
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.stdout.write(JSON.stringify(readState()));
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.stdout.write(JSON.stringify(readCi()));

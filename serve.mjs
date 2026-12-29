@@ -1,4 +1,4 @@
-// Shows the page. The numbers come from a process of their own, so the page stays usable while they are counted.
+// Shows the page. The times of CI come from a process of their own, so the page stays usable while they are counted.
 import {execFile} from 'node:child_process';
 import {once} from 'node:events';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {RUNS} from './logs/store.mjs';
-import {RESULTS} from './state.mjs';
+import {readResults} from './state.mjs';
 
 const run = promisify(execFile);
 const here = name => fileURLToPath(new URL(name, import.meta.url));
@@ -16,13 +16,13 @@ const node = (...args) => run(process.execPath, ['--no-warnings', ...args], {max
 const filesIn = folder => existsSync(folder) ? readdirSync(folder, {recursive: true}).sort().join() : '';
 let known, counting, collecting;
 
-/** The text of the state. It is counted again only after new runs or results came. */
-function readState() {
-  const files = filesIn(RUNS) + filesIn(RESULTS);
-  if (known?.files === files) return known.text;
+/** The times of CI. They are counted again only after new runs came. */
+function readCi() {
+  const files = filesIn(RUNS);
+  if (known?.files === files) return known.ci;
   counting ??= node(here('state.mjs')).then(text => {
-    known = {files, text};
-    return text;
+    known = {files, ci: JSON.parse(text)};
+    return known.ci;
   }).finally(() => { counting = undefined; });
   return counting;
 }
@@ -31,8 +31,8 @@ async function handle(request, response) {
   const path = request.url.split('?')[0], file = FILES[path];
   if (request.method === 'GET' && file) return response.writeHead(200, {'Content-Type': file[1] + '; charset=utf-8'}).end(readFileSync(here('view/' + file[0])));
   if (request.method === 'GET' && path === '/state') {
-    const text = await readState();
-    return response.writeHead(200, {'Content-Type': 'application/json'}).end(text);
+    const ci = await readCi();
+    return response.writeHead(200, {'Content-Type': 'application/json'}).end(JSON.stringify({ci, results: readResults()}));
   }
   if (request.method === 'POST' && path === '/collect') {
     collecting ??= node(here('cli.mjs'), 'collect').finally(() => { collecting = undefined; });

@@ -8,6 +8,8 @@
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
+/* The width stays the same when the page gets longer than the window. */
+html { scrollbar-gutter: stable; }
 body { margin: 0; background: var(--bg); color: var(--text); font: var(--size)/1.45 "Segoe UI", system-ui, sans-serif; }
 [hidden] { display: none !important; }
 button, select { height: var(--row); padding: 0 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
