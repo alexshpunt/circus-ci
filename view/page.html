@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Speed of Circus</title>
+<link rel="stylesheet" href="page.css">
+<header>
+  <nav aria-label="View"><button type="button" data-view="ci">CI</button><button type="button" data-view="program">Program</button></nav>
+  <select id="workflow" aria-label="Workflow"></select>
+  <span id="age"></span>
+  <button type="button" id="collect" title="Read the new runs from GitHub">Read new runs</button>
+</header>
+<p id="failure" role="alert" hidden></p>
+<main aria-live="polite"><p class="note">Counting the times…</p></main>
+<script type="module" src="page.mjs"></script>
+</html>

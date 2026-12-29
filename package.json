@@ -4,6 +4,18 @@
   "type": "module",
   "description": "Shows what is slow in the CI of Circus and in Circus itself",
   "license": "Apache-2.0",
+  "circus": {
+    "name": "speed",
+    "title": "Speed",
+    "extensions": ["./circus/tab.js"],
+    "window": "./circus/window.js",
+    "servers": {
+      "speed": "./circus/server.mjs"
+    }
+  },
+  "pi": {
+    "extensions": []
+  },
   "engines": {
     "node": ">=22.15"
   },

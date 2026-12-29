@@ -50,3 +50,11 @@ function stepsOf({steps, ran}) {
   const {name, seconds} = steps[tests];
   return steps.toSpliced(tests, 1, {name: name + ', build before them', seconds: seconds - ran}, {name: name + ', the tests', seconds: ran});
 }
+
+/** The series with their usual time, the slowest first. What failed can have waited until its limit, so its time counts only if nothing passed. */
+export function findSlow(runs) {
+  return readSeries(runs).map(series => {
+    const passed = series.points.filter(point => point.passed), times = (passed.length ? passed : series.points).map(({seconds}) => seconds);
+    return {...series, times, usual: median(times)};
+  }).sort((one, other) => other.usual - one.usual);
+}

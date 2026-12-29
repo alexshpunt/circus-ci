@@ -1,0 +1,60 @@
+// Shows the page. The numbers come from a process of their own, so the page stays usable while they are counted.
+import {execFile} from 'node:child_process';
+import {once} from 'node:events';
+import {existsSync, readdirSync, readFileSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
+import {RUNS} from './logs/store.mjs';
+import {RESULTS} from './state.mjs';
+
+const run = promisify(execFile);
+const here = name => fileURLToPath(new URL(name, import.meta.url));
+const FILES = {'/': ['page.html', 'text/html'], '/page.css': ['page.css', 'text/css'], '/page.mjs': ['page.mjs', 'text/javascript']};
+const node = (...args) => run(process.execPath, ['--no-warnings', ...args], {maxBuffer: 1e9}).then(({stdout}) => stdout);
+
+const filesIn = folder => existsSync(folder) ? readdirSync(folder, {recursive: true}).sort().join() : '';
+let known, counting, collecting;
+
+/** The text of the state. It is counted again only after new runs or results came. */
+function readState() {
+  const files = filesIn(RUNS) + filesIn(RESULTS);
+  if (known?.files === files) return known.text;
+  counting ??= node(here('state.mjs')).then(text => {
+    known = {files, text};
+    return text;
+  }).finally(() => { counting = undefined; });
+  return counting;
+}
+
+async function handle(request, response) {
+  const path = request.url.split('?')[0], file = FILES[path];
+  if (request.method === 'GET' && file) return response.writeHead(200, {'Content-Type': file[1] + '; charset=utf-8'}).end(readFileSync(here('view/' + file[0])));
+  if (request.method === 'GET' && path === '/state') {
+    const text = await readState();
+    return response.writeHead(200, {'Content-Type': 'application/json'}).end(text);
+  }
+  if (request.method === 'POST' && path === '/collect') {
+    collecting ??= node(here('cli.mjs'), 'collect').finally(() => { collecting = undefined; });
+    await collecting;
+    return response.writeHead(204).end();
+  }
+  response.writeHead(404).end();
+}
+
+/** Listens on this computer only. port: 0 for any free one. Resolves with the port. */
+export async function serve(port) {
+  let hosts, origins;
+  const server = createServer((request, response) => {
+    response.setHeader('Cache-Control', 'no-store');
+    // A page of another site must not read the results or start a request to GitHub.
+    if (!hosts.includes(request.headers.host) || (request.headers.origin && !origins.includes(request.headers.origin))) return response.writeHead(403).end();
+    handle(request, response).catch(error => response.headersSent ? response.end() : response.writeHead(500, {'Content-Type': 'text/plain; charset=utf-8'}).end(error.stderr || error.message));
+  });
+  server.listen(port, '127.0.0.1');
+  await once(server, 'listening');
+  const own = server.address().port;
+  hosts = [`localhost:${own}`, `127.0.0.1:${own}`];
+  origins = hosts.map(host => 'http://' + host);
+  return own;
+}

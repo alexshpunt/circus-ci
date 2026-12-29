@@ -1,6 +1,6 @@
 // The answers of the commands about CI, as Markdown.
 import {REPOSITORIES} from './store.mjs';
-import {median, readSeries} from './series.mjs';
+import {findSlow, median} from './series.mjs';
 
 const KINDS = {job: 'Jobs', step: 'Steps', test: 'Tests'};
 export const time = seconds => seconds >= 100 ? seconds.toFixed(0) + ' s' : seconds >= 1 ? seconds.toFixed(1) + ' s' : seconds.toFixed(2) + ' s';
@@ -11,13 +11,9 @@ const groupBy = (runs, key) => Object.entries(Object.groupBy(runs, key));
 /** The slowest things of each workflow. */
 export function describeSlow(repository, runs, limit) {
   return groupBy(runs, run => run.workflow).map(([workflow, own]) => {
-    const series = readSeries(own), whole = own.map(({seconds}) => seconds);
+    const series = findSlow(own), whole = own.map(({seconds}) => seconds);
     const parts = Object.entries(KINDS).map(([kind, title]) => {
-      // What failed can have waited until its limit, so its time counts only if nothing passed.
-      const rows = series.filter(one => one.kind === kind).map(one => {
-        const passed = one.points.filter(point => point.passed), times = (passed.length ? passed : one.points).map(({seconds}) => seconds);
-        return {...one, times, usual: median(times)};
-      }).sort((one, other) => other.usual - one.usual);
+      const rows = series.filter(one => one.kind === kind);
       if (!rows.length) return '';
       return `\n### ${title}: ${rows.length}${kind === 'test' ? `, together ${time(rows.reduce((sum, {usual}) => sum + usual, 0))}` : ''}\n\n` + table(['Time', 'From', 'To', 'Runs', 'Failed', 'Name'],
         rows.slice(0, limit).map(({name, usual, times, points}) => [time(usual), time(Math.min(...times)), time(Math.max(...times)), points.length, points.filter(({passed}) => !passed).length, name])) + '\n';
