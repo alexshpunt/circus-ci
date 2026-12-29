@@ -29,6 +29,7 @@ node cli.mjs changes --workflow ci
 | `bench page develop` | The same for the page in Chromium |
 | `profile host develop` | The functions of the agent host that take the processor, and those that hold the memory at its peak |
 | `profile page develop` | The functions of the page that take the processor |
+| `results` | The benchmarks and profiles that are here already. `results <file>` shows one |
 
 `--repo`, `--workflow`, `--last`, `--limit` and `--branches` choose the runs. Run `node cli.mjs` to see all of them.
 

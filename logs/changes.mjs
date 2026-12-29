@@ -9,6 +9,8 @@ import {median} from './series.mjs';
 const SIDE = 3;
 /** How many runs on each side of a place are compared. */
 const REACHES = [8, 20, Infinity];
+/** How many runs tell what is usual now. */
+const NEWEST = 8;
 const ORDERS = 200;
 /** After the second look the limit hardly moves. */
 const ROUNDS = 3;
@@ -100,8 +102,8 @@ function findAllJumps(rows) {
 }
 
 /**
- * The changes of all series, those that cost the most time first: {kind, name, before, after, last, first}.
- * last is the last run with the time before, first the first run with the time after. The change came with a commit between them.
+ * The changes of all series, those that cost the most time first: {kind, name, before, after, now, last, first}.
+ * last is the last run with the time before, first the first run with the time after. The change came with a commit between them. now is the usual time of the newest runs.
  */
 export function findChanges(series) {
   const enough = series.map(one => ({...one, points: one.points.filter(({passed}) => passed)})).filter(({points}) => points.length >= 2 * SIDE);
@@ -117,6 +119,8 @@ export function findChanges(series) {
   return enough.flatMap(({kind, name, points}, index) => {
     const jumps = found[index], edges = [0, ...jumps, points.length];
     const levels = edges.slice(1).map((end, part) => median(points.slice(edges[part], end).map(({seconds}) => seconds)));
-    return jumps.map((at, part) => ({kind, name, before: levels[part], after: levels[part + 1], last: points[at - 1].run, first: points[at].run, now: levels.at(-1)}));
+    // A change that is too small or too new to show can still be in the last runs.
+    const now = median(points.slice(Math.max(edges.at(-2), points.length - NEWEST)).map(({seconds}) => seconds));
+    return jumps.map((at, part) => ({kind, name, before: levels[part], after: levels[part + 1], last: points[at - 1].run, first: points[at].run, now}));
   }).sort((one, other) => Math.abs(other.after - other.before) - Math.abs(one.after - one.before));
 }

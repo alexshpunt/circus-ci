@@ -1,7 +1,7 @@
 // Starts a benchmark on the build machine and keeps its result.
 import {execFile, spawn} from 'node:child_process';
-import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {basename, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {REPOSITORIES} from '../logs/store.mjs';
@@ -9,7 +9,7 @@ import {FEWEST_ROUNDS, readRounds} from './compare.mjs';
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-export const RESULTS = join(ROOT, '.local/bench');
+const RESULTS = join(ROOT, '.local/bench');
 /** A program of the user that runs its arguments on the build machine, in a copy of the last commit of this repository. */
 const RUNNER = join(ROOT, '.local/runner.sh');
 const RESULT = 'MEASURED ';
@@ -53,6 +53,13 @@ function keep(name, result) {
   writeFileSync(file, JSON.stringify(result));
   return {result, file};
 }
+
+/** file: a name that listResults gives. */
+export const readResult = file => JSON.parse(readFileSync(join(RESULTS, basename(file)), 'utf8'));
+
+/** The results that are on this machine, each with the name of its file, the newest first. */
+export const listResults = () => !existsSync(RESULTS) ? [] : readdirSync(RESULTS).filter(name => name.endsWith('.json')).map(file => ({file, ...readResult(file)}))
+  .sort((one, other) => other.created.localeCompare(one.created));
 
 /** The output of the job goes to the error output, so the user sees how far it is. */
 function runJob(command) {

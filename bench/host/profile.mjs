@@ -40,7 +40,7 @@ async function profileTime() {
     for (const stack of await collect('perf', ['script', '-i', file, '--pid', pid, '--no-inline', '-F', 'ip,sym,dso'], readPerf)) stacks.push(stack);
   }
   const ranked = rankFunctions(stacks, isOwn);
-  return {title: 'Processor', ...ranked, total: (ranked.total / SAMPLES).toFixed(1) + ' s'};
+  return {title: `Processor with ${agents} agents`, ...ranked, total: (ranked.total / SAMPLES).toFixed(1) + ' s'};
 }
 
 /** The parts of heaptrack that its own script finds in the same way. */
@@ -60,7 +60,7 @@ async function profileMemory() {
   execFileSync('bash', ['-c', '"$0" < "$1" > "$2"', interpreter, raw, whole], {stdio: ['ignore', 'ignore', 'inherit']});
   execFileSync('heaptrack_print', ['-f', whole, '-F', folded, '--flamegraph-cost-type', 'peak'], {stdio: 'ignore', maxBuffer: 1e9});
   const ranked = rankFunctions(await collect('cat', [folded], readFolded), isOwn);
-  return {title: 'Memory at its peak', ...ranked, total: (ranked.total / 1e6).toFixed(0) + ' MB'};
+  return {title: `Memory at its peak with ${agents} agents`, ...ranked, total: (ranked.total / 1e6).toFixed(0) + ' MB'};
 }
 
 try {

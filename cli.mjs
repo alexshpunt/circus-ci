@@ -2,7 +2,7 @@
 import {parseArgs} from 'node:util';
 import {describeBench} from './bench/compare.mjs';
 import {describeProfile} from './bench/profile.mjs';
-import {BENCHES, startBench, startProfile} from './bench/start.mjs';
+import {BENCHES, listResults, readResult, startBench, startProfile} from './bench/start.mjs';
 import {findChanges} from './logs/changes.mjs';
 import {collect} from './logs/collect.mjs';
 import {describeChanges, describeHistory, describeSlow} from './logs/report.mjs';
@@ -21,6 +21,7 @@ const HELP = `Usage: node cli.mjs <command>
                            A comparison needs at least 4 rounds, and more of them find a smaller difference
   profile host|page <commit>
                            The functions that take the most time, and for the host also those that hold the memory
+  results [<file>]         The results that are here already, or one of them as bench and profile show it
 
   --repo app|core          Only this repository
   --workflow ci            Only this workflow
@@ -77,16 +78,16 @@ const commands = {
   },
   changes() {
     for (const {repository, workflow, runs} of chosenRuns(wholeNumber('last'))) {
-      console.log(describeChanges(repository, workflow, findChanges(readSeries(runs)), {limit: wholeNumber('limit'), all: values.all}));
+      console.log(describeChanges(repository, workflow, runs, findChanges(readSeries(runs)), {limit: wholeNumber('limit'), all: values.all}));
     }
   },
   show() {
     const text = words.join(' ').toLowerCase();
     if (!text) throw new Error('show needs a part of a name, such as: node cli.mjs show conversation');
     let count = 0;
-    for (const {repository, runs} of chosenRuns(wholeNumber('last'))) {
+    for (const {repository, workflow, runs} of chosenRuns(wholeNumber('last'))) {
       for (const series of readSeries(runs).filter(({name}) => name.toLowerCase().includes(text))) {
-        if (++count <= wholeNumber('limit')) console.log(describeHistory(repository, series));
+        if (++count <= wholeNumber('limit')) console.log(describeHistory(repository, workflow, series));
       }
     }
     if (count > wholeNumber('limit')) console.error(`${count - wholeNumber('limit')} more names hold "${text}". Write more of the name, or raise --limit.`);
@@ -101,6 +102,11 @@ const commands = {
     const [name, commit] = benchWords(1);
     const {result, file} = await startProfile(name, benchOptions(), commit);
     console.log(describeProfile(result, wholeNumber('limit')) + '\n\nMore functions: ' + file);
+  },
+  results() {
+    if (!words.length) return console.log(listResults().map(({file, title, commits, profiles}) => `${file}  ${profiles ? 'slow functions, ' : ''}${title}, ${commits.join(' → ')}`).join('\n') || 'There are no results here.');
+    const result = readResult(words[0]);
+    console.log(result.profiles ? describeProfile(result, wholeNumber('limit')) : describeBench(result));
   }
 };
 

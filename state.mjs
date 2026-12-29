@@ -1,8 +1,6 @@
 // What the page shows. As a program it prints the times of CI, because these take some seconds and the server makes them in another process.
-import {existsSync, readdirSync, readFileSync} from 'node:fs';
-import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {RESULTS} from './bench/start.mjs';
+import {listResults} from './bench/start.mjs';
 import {findChanges} from './logs/changes.mjs';
 import {findSlow, median, readSeries, SHARED} from './logs/series.mjs';
 import {loadRuns, REPOSITORIES} from './logs/store.mjs';
@@ -24,10 +22,7 @@ function readWorkflow(repository, workflow, runs) {
 }
 
 /** The benchmarks and profiles, the newest first. */
-export const readResults = () => !existsSync(RESULTS) ? [] : readdirSync(RESULTS).filter(name => name.endsWith('.json')).map(file => {
-  const {cases, ...result} = JSON.parse(readFileSync(join(RESULTS, file), 'utf8'));
-  return {file, ...result, cases: cases?.map(({name, rounds, rows}) => ({name, rounds: rounds[0].length, rows}))};
-}).sort((one, other) => other.created.localeCompare(one.created));
+export const readResults = () => listResults().map(({cases, ...result}) => ({...result, cases: cases?.map(({name, rounds, rows}) => ({name, rounds: rounds[0].length, rows}))}));
 
 /** The workflows of both repositories, those with the most runs first. */
 export const readCi = () => Object.keys(REPOSITORIES).flatMap(repository => {

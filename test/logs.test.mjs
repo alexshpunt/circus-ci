@@ -67,16 +67,16 @@ test('noise alone is no change', () => {
 });
 
 test('a planted slowdown shows with the commits around it, and nothing else does', () => {
-  const changes = findChanges(readSeries(makeRuns((number, at) => number === 40 && at >= 25 ? 1.5 : number === 50 && at >= 36 ? 4 : 1)));
+  const runs = makeRuns((number, at) => number === 40 && at >= 25 ? 1.5 : number === 50 && at >= 36 ? 4 : 1), changes = findChanges(readSeries(runs));
   assert.deepEqual(changes.map(({name, last, first}) => [name, last.commit, first.commit]), [['unit / test 50', 'c35', 'c36'], ['unit / test 40', 'c24', 'c25']]);
-  assert.match(describeChanges('app', 'ci', changes, {limit: 1}), /Slower: 2[\s\S]*test 50[\s\S]*Faster: nothing/);
+  assert.match(describeChanges('app', 'ci', runs, changes, {limit: 1}), /40 runs from 2026-01-01 .* 40 of them[\s\S]*Slower: 2, the first 1[\s\S]*test 50[\s\S]*Faster: nothing/);
 });
 
 test('a test that is fast again shows only on request', () => {
-  const changes = findChanges(readSeries(makeRuns((number, at) => number === 40 && at >= 6 && at < 30 ? 3 : 1)));
+  const runs = makeRuns((number, at) => number === 40 && at >= 6 && at < 30 ? 3 : 1), changes = findChanges(readSeries(runs));
   assert.equal(changes.length, 2);
-  assert.match(describeChanges('app', 'ci', changes, {limit: 5}), /Slower: nothing/);
-  assert.match(describeChanges('app', 'ci', changes, {limit: 5, all: true}), /Slower: 1/);
+  assert.match(describeChanges('app', 'ci', runs, changes, {limit: 5}), /Slower: nothing/);
+  assert.match(describeChanges('app', 'ci', runs, changes, {limit: 5, all: true}), /Slower: 1/);
 });
 
 test('the parts of a group are one job, and a failed test does not change the usual time', () => {
