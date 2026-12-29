@@ -1,6 +1,4 @@
 // Tells which functions take the most, from the stacks of a profiler. A stack is {frames: [outermost, …, innermost], cost}.
-import {writeFileSync} from 'node:fs';
-
 /** The output of: perf script -F ip,sym,dso. Each sample costs 1. A library of the system does not tell all its names, so the library stands for them. */
 export function* readPerf(lines) {
   let frames = [];
