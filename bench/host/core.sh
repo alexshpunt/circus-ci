@@ -1,6 +1,9 @@
 #!/bin/sh
 # Stands for Herdr Core, which gives each agent a terminal. It also starts the keepers, because the host calls this program under the
 # name circus-host for that. BENCH_HOST is the command of the host, BENCH_TERMINALS a folder for the terminals.
+
+# The memory of the host is measured, not that of the agents.
+unset LD_PRELOAD
 case "$0" in */circus-host) exec $BENCH_HOST "$@" ;; esac
 
 command=$1

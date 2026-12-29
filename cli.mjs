@@ -1,7 +1,8 @@
 // The command of circus-ci. Run it without arguments to see what it can do.
 import {parseArgs} from 'node:util';
 import {describeBench} from './bench/compare.mjs';
-import {BENCHES, startBench} from './bench/start.mjs';
+import {describeProfile} from './bench/profile.mjs';
+import {BENCHES, startBench, startProfile} from './bench/start.mjs';
 import {findChanges} from './logs/changes.mjs';
 import {collect} from './logs/collect.mjs';
 import {describeChanges, describeHistory, describeSlow} from './logs/report.mjs';
@@ -17,6 +18,8 @@ const HELP = `Usage: node cli.mjs <command>
   bench host|page <commit> [<commit>]
                            Measures the agent host or the page of a commit, or compares two, on the build machine.
                            A branch is a commit too. --rounds 5 and, for the host, --agents 20,40 set how much it measures
+  profile host|page <commit>
+                           The functions that take the most time, and for the host also those that hold the memory
 
   --repo app|core          Only this repository
   --workflow ci            Only this workflow
@@ -89,13 +92,30 @@ const commands = {
     if (!count) throw new Error(`No job, step or test holds "${text}".`);
   },
   async bench() {
-    const [name, ...commits] = words;
-    if (!BENCHES[name] || commits.length < 1 || commits.length > 2) throw new Error(`bench needs ${Object.keys(BENCHES).join(' or ')} and one or two commits, such as: node cli.mjs bench host develop`);
-    if (!/^\d+(,\d+)*$/.test(values.agents)) throw new Error('--agents takes numbers, such as 20,40.');
-    const {result, file} = await startBench(name, {agents: values.agents, rounds: String(wholeNumber('rounds'))}, commits);
+    const [name, ...commits] = benchWords(2);
+    const {result, file} = await startBench(name, benchOptions(), commits);
     console.log(describeBench(result) + '\n\nAll rounds: ' + file);
+  },
+  async profile() {
+    const [name, commit] = benchWords(1);
+    const {result, file} = await startProfile(name, benchOptions(), commit);
+    console.log(describeProfile(result, wholeNumber('limit')) + '\n\nMore functions: ' + file);
   }
 };
+
+/** The words after bench or profile: what to measure, and its commits. */
+function benchWords(most) {
+  const [name, ...commits] = words;
+  if (!BENCHES[name] || !commits.length || commits.length > most) {
+    throw new Error(`${command} needs ${Object.keys(BENCHES).join(' or ')} and ${most === 1 ? 'one commit' : 'one or two commits'}, such as: node cli.mjs ${command} host develop`);
+  }
+  return words;
+}
+
+function benchOptions() {
+  if (!/^\d+(,\d+)*$/.test(values.agents)) throw new Error('--agents takes numbers, such as 20,40.');
+  return {agents: values.agents, rounds: String(wholeNumber('rounds'))};
+}
 
 if (!commands[command]) {
   (command ? console.error : console.log)((command ? `There is no command ${command}.\n\n` : '') + HELP);

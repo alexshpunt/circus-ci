@@ -28,8 +28,9 @@ export class Host {
   breaks = 0;
 
   /** command is the command line of the host without its arguments, such as ['/tmp/agent-host']. */
-  constructor(command) {
+  constructor(command, env) {
     this.command = command;
+    this.env = env;
     // Short, because the path of a socket has a limit.
     this.folder = mkdtempSync(join(tmpdir(), 'cb-'));
     for (const name of ['agents', 'bin', 'terminals', 'work']) mkdirSync(join(this.folder, name));
@@ -49,7 +50,7 @@ export class Host {
     // The host ends when its input ends.
     this.#process = spawn(program, [...rest, 'host', socket, join(folder, 'agents'), join(folder, 'bin/core')], {
       stdio: ['pipe', 'ignore', 'inherit'],
-      env: {...env, PATH: join(folder, 'bin') + ':' + env.PATH, BENCH_HOST: this.command.join(' '), BENCH_TERMINALS: join(folder, 'terminals')}
+      env: {...env, ...this.env, PATH: join(folder, 'bin') + ':' + env.PATH, BENCH_HOST: this.command.join(' '), BENCH_TERMINALS: join(folder, 'terminals')}
     });
     for (let tries = 0; ; tries++) {
       try {

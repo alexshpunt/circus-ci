@@ -10,12 +10,28 @@ const {createDisk, openWithDisks, openChat} = own('./disk-app.cjs');
 const FOLDER = '/home/ada/shop';
 /** The agent host gives a chat in pages of this size. */
 const PAGE = 100;
+/** Between two samples of the profiler, in microseconds. */
+const INTERVAL = 200;
 const MESSAGES = 600, STEPS = 150;
 const time = '2026-01-05T10:00:00.000Z';
 const PARAGRAPH = 'The **shop** keeps `each order` in a [file](src/pay.js:3), so nothing is lost when *the lamp* goes out.\n\n';
 const answerOf = number => `## Part ${number}\n\n${PARAGRAPH.repeat(3)}- one\n- two\n\n| Lamp | Price |\n| --- | --- |\n| Desk | ${number} |\n\n\`\`\`js\nconst part = ${number};\nif (part) send({part, name: 'lamp'});\n\`\`\`\n\n`;
 const talk = Array.from({length: MESSAGES}, (_, at) => at % 2 ? {from_user: false, text: answerOf(at), time} : {from_user: true, text: 'Go on with part ' + (at + 1), time});
 const STREAMED = Array.from({length: 12}, (_, at) => answerOf(at)).join('').match(/[\s\S]{1,24}/g);
+
+/** Ends the profile. Each function gets the text of its line. */
+async function readProfile(client) {
+  const {profile} = await client.send('Profiler.stop'), scripts = new Map();
+  client.on('Debugger.scriptParsed', ({scriptId, startLine}) => scripts.set(scriptId, {startLine}));
+  await client.send('Debugger.enable');
+  for (const {callFrame} of profile.nodes) {
+    const script = scripts.get(callFrame.scriptId);
+    if (!script) continue;
+    script.lines ??= (await client.send('Debugger.getScriptSource', {scriptId: callFrame.scriptId})).scriptSource.split('\n');
+    callFrame.line = script.lines[callFrame.lineNumber - script.startLine];
+  }
+  return profile;
+}
 
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH}), result = {};
@@ -29,7 +45,7 @@ const STREAMED = Array.from({length: 12}, (_, at) => answerOf(at)).join('').matc
     await client.send('Performance.enable');
     if (process.env.PROFILE) {
       await client.send('Profiler.enable');
-      await client.send('Profiler.setSamplingInterval', {interval: 200});
+      await client.send('Profiler.setSamplingInterval', {interval: INTERVAL});
       await client.send('Profiler.start');
     }
     const metric = async name => (await client.send('Performance.getMetrics')).metrics.find(metric => metric.name === name).value;
@@ -110,7 +126,7 @@ const STREAMED = Array.from({length: 12}, (_, at) => answerOf(at)).join('').matc
       isOver = true;
       return frames;
     }, STREAMED)));
-    if (process.env.PROFILE) writeFileSync(process.env.PROFILE, JSON.stringify((await client.send('Profiler.stop')).profile));
+    if (process.env.PROFILE) writeFileSync(process.env.PROFILE, JSON.stringify({...await readProfile(client), interval: INTERVAL}));
     await client.send('HeapProfiler.collectGarbage');
     result['memory of the scripts, MB'] = await metric('JSHeapUsedSize') / 1e6;
     result['elements of the page'] = await metric('Nodes');

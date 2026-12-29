@@ -29,12 +29,13 @@ async function secondsOf(work) {
   return (performance.now() - start) / 1000;
 }
 
-/** Returns {name: value}. The names end with their unit. */
-export async function measureHost(command, agents) {
-  const host = new Host(command), sessions = Array.from({length: agents}, (_, number) => 'chat-' + number), result = {};
+/** Returns {name: value}. The names end with their unit. A profiler gives env to the host and hears of each start of it. */
+export async function measureHost(command, agents, {env, started} = {}) {
+  const host = new Host(command, env), sessions = Array.from({length: agents}, (_, number) => 'chat-' + number), result = {};
   const together = work => Promise.all(sessions.map(work));
   try {
     result['start of the host, s'] = await secondsOf(() => host.start());
+    started?.(host);
     result['open the chats, s'] = await secondsOf(() => together(session => host.open(session)));
 
     let before = host.usage().processor, keepers = host.keepersProcessor();
@@ -50,7 +51,7 @@ export async function measureHost(command, agents) {
     result['processor to open a very long chat, s'] = host.usage().processor - before;
     const during = await watchDelays(host, () => Promise.all([...sessions.map(session => host.work(session, 'work 2')), host.work(LONG, 'compact')]));
     result['longest delay while a very long chat compacts, ms'] = during.at(-1);
-    result['breaks of the live stream by this'] = host.breaks;
+    result['breaks of the live stream'] = host.breaks;
     const {memory, peak} = host.usage();
     result['memory after a very long chat, MB'] = memory;
     result['most memory, MB'] = peak;
@@ -59,6 +60,7 @@ export async function measureHost(command, agents) {
     await host.stop();
     result['all chats again after a restart, s'] = await secondsOf(async () => {
       await host.start();
+      started?.(host);
       await Promise.all([...sessions, LONG].map(session => host.open(session)));
     });
     result['most memory after a restart, MB'] = host.usage().peak;
