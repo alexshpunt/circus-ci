@@ -19,9 +19,9 @@ These commands start a job on the build machine. Push the commit first, because 
 
 | Question | Command | Time without the queue |
 | --- | --- | --- |
-| Did my commit change the agent host? | `node TOOL/cli.mjs bench host develop <commit>` | HOSTTIME |
-| Did my commit change the page? | `node TOOL/cli.mjs bench page develop <commit>` | PAGETIME |
-| Which functions are slow, or hold the memory? | `node TOOL/cli.mjs profile host <commit>`, or `page` | PROFTIME |
+| Did my commit change the agent host? | `node TOOL/cli.mjs bench host develop <commit>` | About 16 minutes, or 9 with `--agents 20` |
+| Did my commit change the page? | `node TOOL/cli.mjs bench page develop <commit>` | About 6 minutes |
+| Which functions are slow, or hold the memory? | `node TOOL/cli.mjs profile host <commit>`, or `page` | About 5 minutes for the host, 1 for the page |
 
 - Believe only a difference that the table marks in bold. "none above the noise" does not prove that both are the same: a small difference needs more `--rounds`.
 - In a profile, look first at the functions of the program with the libraries that they call. Then read the code of the first ones.
