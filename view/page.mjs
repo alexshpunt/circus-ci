@@ -12,7 +12,7 @@ function make(what, ...content) {
   node.append(...content);
   return node;
 }
-const digits = value => value >= 100 ? value.toFixed(0) : value >= 1 ? value.toFixed(1) : value.toFixed(2);
+const digits = value => value.toFixed(value >= 100 ? 0 : value >= 1 ? 1 : 2);
 const seconds = value => value >= 120 ? `${Math.floor(value / 60)} min ${Math.round(value % 60)} s` : digits(value) + ' s';
 const percent = share => (share * 100).toFixed(1) + ' %';
 const dateOf = text => new Date(text).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
@@ -100,11 +100,12 @@ function drawProfile({title, total, program, itself}) {
 function drawProgram() {
   if (!state.results.length) return [make('p.note', 'There are no measurements yet. Ask an agent to measure the agent host or the page of a commit, or to compare two commits.')];
   return [make('section', ...state.results.map(({file, title, created, commits, cases, profiles}, at) => {
-    const what = `${title}: ` + (profiles ? `slow functions of ${commits[0]}` : commits.length > 1 ? `${commits.join(' → ')}` : commits[0]);
-    const details = make('details', make('summary', what + ' ', make('span', dateOf(created))));
+    const what = `${title}: ` + (profiles ? `slow functions of ${commits[0]}` : commits.join(' → '));
+    const summary = make('summary', what + ' ', make('span', dateOf(created))), details = make('details', summary);
     details.open = chosen.open ? chosen.open === file : !at;
     details.append(make('div.result', ...(cases?.map(drawCase) ?? profiles.flatMap(drawProfile))));
-    details.ontoggle = () => { if (details.open) remember({open: file}); };
+    // Only what the user opens stays open. Otherwise a new result comes first and is open.
+    summary.onclick = () => remember({open: details.open ? '' : file});
     return details;
   }))];
 }

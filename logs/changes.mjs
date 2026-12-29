@@ -2,6 +2,7 @@
 //
 // No number in this file says how much slower is too slow. The noise of the runs says it: the same runs in a random order
 // have no real change, so the largest jump that a random order shows is what chance can do. Only a larger jump counts.
+import {findLimit} from './chance.mjs';
 import {median} from './series.mjs';
 
 /** A change needs this many runs on each side. One slow machine must not look like a change. */
@@ -11,22 +12,10 @@ const REACHES = [8, 20, Infinity];
 const ORDERS = 200;
 /** After the second look the limit hardly moves. */
 const ROUNDS = 3;
-/** In 95 of 100 random orders nothing shows. */
-const TRUST = 0.95;
 /** Logs have times down to 0.001 s, and a test of some milliseconds jumps by its whole length. Below this time a jump counts less and less. */
 const FLOOR = 0.1;
 /** How many runs the usual noise of all series is worth, next to the noise of the one series. It keeps a short quiet row from showing a tiny jump. */
 const PRIOR = 4;
-
-/** Repeatable random numbers, so the same runs always give the same answer. */
-function makeRandom(seed = 1) {
-  return () => {
-    seed = seed + 0x6d2b79f5 | 0;
-    let value = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    value = value + Math.imul(value ^ value >>> 7, 61 | value) ^ value;
-    return ((value ^ value >>> 14) >>> 0) / 2 ** 32;
-  };
-}
 
 function spread(values) {
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -57,22 +46,9 @@ function findJump(values, usual) {
   return best;
 }
 
-function shuffle(values, random) {
-  for (let last = values.length - 1; last > 0; last--) {
-    const other = Math.floor(random() * (last + 1));
-    [values[last], values[other]] = [values[other], values[last]];
-  }
-  return values;
-}
-
 /** The largest jump that chance shows in any of the series. */
-function findLimit(rows, usual) {
-  if (!rows.length) return Infinity;
-  const random = makeRandom(), largest = [];
-  for (let order = 0; order < ORDERS; order++) {
-    largest.push(Math.max(...rows.map(values => Math.abs(findJump(shuffle([...values], random), usual).size))));
-  }
-  return largest.sort((one, other) => one - other)[Math.ceil(ORDERS * TRUST) - 1];
+function findJumpLimit(rows, usual) {
+  return findLimit(ORDERS, mix => Math.max(...rows.map(values => Math.abs(findJump(mix(values), usual).size))));
 }
 
 /**
@@ -117,7 +93,7 @@ function flatten(values, jumps) {
 function findAllJumps(rows) {
   let jumps = rows.map(() => []);
   for (let round = 0; round < ROUNDS; round++) {
-    const flat = rows.map((row, index) => flatten(row, jumps[index])), usual = median(flat.map(spread)), limit = findLimit(flat, usual);
+    const flat = rows.map((row, index) => flatten(row, jumps[index])), usual = median(flat.map(spread)), limit = findJumpLimit(flat, usual);
     jumps = rows.map(row => findJumps(row, usual, limit));
   }
   return jumps;

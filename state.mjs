@@ -1,13 +1,12 @@
 // What the page shows. As a program it prints the times of CI, because these take some seconds and the server makes them in another process.
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
-import {compareRounds} from './bench/compare.mjs';
+import {pathToFileURL} from 'node:url';
+import {RESULTS} from './bench/start.mjs';
 import {findChanges} from './logs/changes.mjs';
 import {findSlow, median, readSeries, SHARED} from './logs/series.mjs';
 import {loadRuns, REPOSITORIES} from './logs/store.mjs';
 
-export const RESULTS = fileURLToPath(new URL('.local/bench', import.meta.url));
 /** How many runs tell what is slow now, and how many lines of a kind the page gets. */
 const LAST = 20, LINES = 30;
 
@@ -27,8 +26,7 @@ function readWorkflow(repository, workflow, runs) {
 /** The benchmarks and profiles, the newest first. */
 export const readResults = () => !existsSync(RESULTS) ? [] : readdirSync(RESULTS).filter(name => name.endsWith('.json')).map(file => {
   const {cases, ...result} = JSON.parse(readFileSync(join(RESULTS, file), 'utf8'));
-  return {file, ...result, cases: cases?.map(({name, rounds: [before, after]}) => ({name, rounds: before.length, rows: after ? compareRounds(before, after) :
-    Object.keys(before[0]).map(value => ({name: value, before: median(before.map(round => round[value]))}))}))};
+  return {file, ...result, cases: cases?.map(({name, rounds, rows}) => ({name, rounds: rounds[0].length, rows}))};
 }).sort((one, other) => other.created.localeCompare(one.created));
 
 /** The workflows of both repositories, those with the most runs first. */

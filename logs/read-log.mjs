@@ -9,7 +9,7 @@ const NODE = /^\s*([✔✖]) (.+) \(([\d.]+)ms\)(?: # .*)?$/;
 const NEXTEST = /^\s*(PASS|LEAK|FAIL|ABORT|TIMEOUT|SIG[A-Z]+) \[\s*([\d.]+)s\] (?:\(\s*\d+\/\d+\) )?(.+)$/;
 const NEXTEST_END = /^\s*Summary \[\s*([\d.]+)s\]/;
 
-/** Resolves with {tests: {name: {seconds, passed}}, ran}. ran: how long nextest ran the tests, without the build before it. */
+/** Returns {tests: {name: {seconds, passed}}, ran}. ran: how long nextest ran the tests, without the build before it. */
 export function readLog(text) {
   const tests = {};
   let ran;

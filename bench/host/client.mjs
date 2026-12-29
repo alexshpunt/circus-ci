@@ -22,6 +22,7 @@ export class Host {
   #listeners = new Set();
   #process;
   #http;
+  #following;
   #lastSeen = 0;
   #isStopping = false;
   /** How often the host ended the live stream, because its next lines were gone. A window then has to begin again. */
@@ -58,7 +59,7 @@ export class Host {
         // Each request reports the failure too.
         this.#http.on('error', () => {});
         this.#lastSeen = 0;
-        this.#follow(await this.#ask('GET', JOURNAL));
+        this.#following = this.#follow(await this.#ask('GET', JOURNAL));
         return;
       } catch (error) {
         if (tries === 1000) throw error;
@@ -189,11 +190,14 @@ export class Host {
     this.#process.stdin.end();
     await ended;
     this.#http.destroy();
+    // A new start must not find the old reader, which would take the end of its stream for a break.
+    await this.#following;
   }
 
   /** Ends everything and removes the files. */
   async remove() {
-    if (this.#process.exitCode === null) await this.stop();
+    // A host that crashed has a signal and no exit code.
+    if (this.#process.exitCode === null && !this.#process.signalCode) await this.stop();
     // The agent of a keeper is in the group of the keeper.
     for (const pid of this.#keepers()) process.kill(-pid, 'SIGKILL');
     await wait(100);

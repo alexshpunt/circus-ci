@@ -1,9 +1,13 @@
-// Compares the measured rounds of two commits. No limit is written here: the rounds change their commits in all possible ways, and a
-// real difference must be larger than what chance shows in 95 of 100 of them.
+// Compares the measured rounds of two commits. No limit is written here: the rounds change their commits in random ways, and a real
+// difference must be larger than what chance shows in 95 of 100 of them.
 // Other work of the machine only makes a round slower. So the slowest quarter of the rounds of each commit does not count.
+import {findLimit} from '../logs/chance.mjs';
+import {digits} from '../logs/report.mjs';
 import {median} from '../logs/series.mjs';
 
-const TRUST = 0.95;
+/** With fewer rounds of each commit there are so few ways to mix them that chance explains even the clearest difference. */
+export const FEWEST_ROUNDS = 4;
+const ORDERS = 4000;
 /** The clocks and the memory pages are not finer than this share of a value. */
 const FINEST = 0.01;
 const DISTURBED = 1 / 4;
@@ -21,50 +25,40 @@ function sizeOf(...rounds) {
   return (second - first) / (Math.max(noise, FINEST * Math.max(Math.abs(first), Math.abs(second))) || 1);
 }
 
-/** All ways to choose so many places out of count. */
-function* choose(count, wanted, from = 0) {
-  if (!wanted) return yield [];
-  for (let at = from; at <= count - wanted; at++) for (const rest of choose(count, wanted - 1, at + 1)) yield [at, ...rest];
-}
-
 /** before and after: one {name: value} for each round. Returns [{name, before, after, differs}] with the medians. */
 export function compareRounds(before, after) {
-  const names = Object.keys(before[0]), all = [...before, ...after], largest = [];
-  for (const places of choose(all.length, before.length)) {
-    const chosen = new Set(places);
-    largest.push(Math.max(...names.map(name => {
-      const parts = [[], []];
-      all.forEach((round, at) => parts[chosen.has(at) ? 0 : 1].push(round[name]));
-      return Math.abs(sizeOf(...parts));
-    })));
-  }
-  const limit = largest.sort((one, other) => one - other)[Math.ceil(largest.length * TRUST) - 1];
+  const names = Object.keys(before[0]), valuesOf = (rounds, name) => rounds.map(round => round[name]);
+  const limit = findLimit(ORDERS, mix => {
+    const all = mix([...before, ...after]), one = all.slice(0, before.length), two = all.slice(before.length);
+    return Math.max(...names.map(name => Math.abs(sizeOf(valuesOf(one, name), valuesOf(two, name)))));
+  });
   return names.map(name => {
-    const [one, two] = [before, after].map(rounds => rounds.map(round => round[name]));
-    return {name, before: median(one), after: median(two), differs: Math.abs(sizeOf(one, two)) >= limit};
+    const [one, two] = [valuesOf(before, name), valuesOf(after, name)];
+    return {name, before: median(one), after: median(two), differs: Math.abs(sizeOf(one, two)) > limit};
   });
 }
 
-const show = value => value >= 100 ? value.toFixed(0) : value >= 1 ? value.toFixed(1) : value.toFixed(2);
+/** What the measured rounds say: the rows of compareRounds, or for one commit [{name, before, low, high}]. */
+export function readRounds([before, after]) {
+  if (after) return compareRounds(before, after);
+  return Object.keys(before[0]).map(name => {
+    const values = before.map(round => round[name]);
+    return {name, before: median(values), low: Math.min(...values), high: Math.max(...values)};
+  });
+}
 
-/** measured: {commits: [before, after?], cases: [{name, rounds: [[…of before], […of after]?]}]} */
+/** cases: [{name, rounds: [[…of before], […of after]?], rows}], with the rows of readRounds. */
 export function describeBench({title, commits, cases}) {
-  const lines = [`# ${title}`, '', commits.length > 1 ? `Before: ${commits[0]}. After: ${commits[1]}.` : `Commit: ${commits[0]}.`];
-  for (const {name, rounds: [before, after]} of cases) {
-    lines.push('', `## ${name}, ${before.length} rounds`, '');
-    if (!after) {
-      lines.push('| Value | Median | Lowest | Highest |', '| --- | --- | --- | --- |');
-      for (const value of Object.keys(before[0])) {
-        const all = before.map(round => round[value]);
-        lines.push(`| ${value} | ${show(median(all))} | ${show(Math.min(...all))} | ${show(Math.max(...all))} |`);
-      }
-      continue;
-    }
-    lines.push('| Value | Before | After | Difference |', '| --- | --- | --- | --- |');
-    for (const {name: value, before: one, after: two, differs} of compareRounds(before, after)) {
-      const change = one ? `${two < one ? '−' : '+'}${Math.abs((two / one - 1) * 100).toFixed(0)} %` : 'new';
-      lines.push(`| ${value} | ${show(one)} | ${show(two)} | ${differs ? `**${change}**` : 'none above the noise'} |`);
-    }
+  const isCompared = commits.length > 1;
+  const lines = [`# ${title}`, '', isCompared ? `Before: ${commits[0]}. After: ${commits[1]}.` : `Commit: ${commits[0]}.`];
+  for (const {name, rounds, rows} of cases) {
+    lines.push('', `## ${name}, ${rounds[0].length} rounds`, '', isCompared ? '| Value | Before | After | Difference |' : '| Value | Median | Lowest | Highest |', '| --- | --- | --- | --- |');
+    for (const row of rows) lines.push(`| ${[row.name, ...(isCompared ? tellDifference(row) : [row.before, row.low, row.high].map(digits))].join(' | ')} |`);
   }
   return lines.join('\n');
+}
+
+function tellDifference({before, after, differs}) {
+  const change = before ? `${after < before ? '−' : '+'}${Math.abs((after / before - 1) * 100).toFixed(0)} %` : 'new';
+  return [digits(before), digits(after), differs ? `**${change}**` : 'none above the noise'];
 }

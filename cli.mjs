@@ -17,7 +17,8 @@ const HELP = `Usage: node cli.mjs <command>
   show <words>             Each run of the jobs, steps and tests whose name holds the words
   bench host|page <commit> [<commit>]
                            Measures the agent host or the page of a commit, or compares two, on the build machine.
-                           A branch is a commit too. --rounds 8 and, for the host, --agents 20,40 set how much it measures
+                           A branch is a commit too. --rounds 8 and, for the host, --agents 20,40 set how much it measures.
+                           A comparison needs at least 4 rounds, and more of them find a smaller difference
   profile host|page <commit>
                            The functions that take the most time, and for the host also those that hold the memory
 

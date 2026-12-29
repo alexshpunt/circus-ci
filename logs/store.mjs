@@ -7,6 +7,7 @@ export const REPOSITORIES = {app: 'alexshpunt/circus-app', core: 'alexshpunt/cir
 export const RUNS = fileURLToPath(new URL('../.local/runs/', import.meta.url));
 /** GitHub deletes logs after 90 days, but the records stay. A change of the record needs a new number: then the runs are read again. */
 const FORMAT = 1;
+
 function folderOf(repository, home) {
   const folder = join(home, `${repository}-${FORMAT}`);
   mkdirSync(folder, {recursive: true});

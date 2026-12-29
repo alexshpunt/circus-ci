@@ -49,7 +49,7 @@ There is no fixed limit such as "10 % slower". The noise of the runs gives the l
 
 `bench page` opens the page of a commit in Chromium with a chat of 600 messages. It measures the opening, the scrolling up to the first message, the steps of an agent and an answer that streams. It uses the stand-in of the checks of that commit, `checks/lib/disk-app.cjs`.
 
-Both commits run in turns in one job, eight rounds each. The slowest quarter of the rounds of each commit does not count, because other work of the machine slows single rounds. The table marks a difference only when it is larger than what the same rounds show in random groups, in 95 of 100 of them. Compare a commit with itself to see the noise. Measure with more `--rounds` to find a smaller difference.
+Both commits run in turns in one job, eight rounds each. The slowest quarter of the rounds of each commit does not count, because other work of the machine slows single rounds. The table marks a difference only when it is larger than what the same rounds show in random groups, in 95 of 100 of them. Compare a commit with itself to see the noise. Measure with more `--rounds` to find a smaller difference. A comparison needs at least four.
 
 ### The build machine
 

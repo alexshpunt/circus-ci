@@ -3,7 +3,8 @@ import {REPOSITORIES} from './store.mjs';
 import {findSlow, median} from './series.mjs';
 
 const KINDS = {job: 'Jobs', step: 'Steps', test: 'Tests'};
-export const time = seconds => seconds >= 100 ? seconds.toFixed(0) + ' s' : seconds >= 1 ? seconds.toFixed(1) + ' s' : seconds.toFixed(2) + ' s';
+export const digits = value => value.toFixed(value >= 100 ? 0 : value >= 1 ? 1 : 2);
+const time = seconds => digits(seconds) + ' s';
 const day = run => run.created.slice(0, 16).replace('T', ' ');
 const table = (heads, rows) => [heads, heads.map(() => '---'), ...rows].map(cells => `| ${cells.join(' | ')} |`).join('\n');
 const groupBy = (runs, key) => Object.entries(Object.groupBy(runs, key));

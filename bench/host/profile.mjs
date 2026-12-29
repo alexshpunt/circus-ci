@@ -16,17 +16,14 @@ const isOwn = name => /^<?(&?(mut )?)agent_host::/.test(name);
 
 const [program, agents] = process.argv.slice(2);
 const folder = mkdtempSync(join(tmpdir(), 'profile-'));
-const linesOf = stream => createInterface({input: stream, crlfDelay: Infinity});
 
-/** The compiler packs the names of the functions, and c++filt unpacks them. */
+/** Reads the stacks out of the output of a command. The compiler packs the names of the functions, and c++filt unpacks them. */
 async function collect(command, args, read) {
-  const process = spawn('bash', ['-o', 'pipefail', '-c', '"$0" "$@" | c++filt', command, ...args], {stdio: ['ignore', 'pipe', 'ignore']}), ended = once(process, 'exit'), stacks = [];
-  let rest = [];
-  for await (const line of linesOf(process.stdout)) rest.push(line);
-  for (const stack of read(rest)) stacks.push(stack);
+  const child = spawn('bash', ['-o', 'pipefail', '-c', '"$0" "$@" | c++filt', command, ...args], {stdio: ['ignore', 'pipe', 'ignore']}), ended = once(child, 'exit');
+  const lines = await Array.fromAsync(createInterface({input: child.stdout, crlfDelay: Infinity}));
   const [code] = await ended;
   if (code) throw new Error(`${command} ended with ${code}`);
-  return stacks;
+  return [...read(lines)];
 }
 
 async function profileTime() {

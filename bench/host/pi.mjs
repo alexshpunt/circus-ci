@@ -5,10 +5,11 @@
 import {createInterface} from 'node:readline';
 import {setTimeout as wait} from 'node:timers/promises';
 
-/** The largest chat of a real user had 31,643 entries and 193 MB, when this was written. */
+/** A chat that goes on for weeks gets this long. bytes: the mean of an entry. */
 const LONG = {entries: 30_000, bytes: 6_000};
 const PART_EVERY = 50, PARTS = 40, OUTPUTS = 10, OUTPUT_BYTES = 16_000;
 
+/** One of four entries has the output of a command. It is so long that the mean is right, because the other three have about 1,200 characters together. */
 const OLD_OUTPUT = 'x'.repeat(LONG.bytes * 4 - 1200);
 
 const flag = name => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;

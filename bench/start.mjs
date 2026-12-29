@@ -5,10 +5,11 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {REPOSITORIES} from '../logs/store.mjs';
+import {FEWEST_ROUNDS, readRounds} from './compare.mjs';
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const RESULTS = join(ROOT, '.local/bench');
+export const RESULTS = join(ROOT, '.local/bench');
 /** A program of the user that runs its arguments on the build machine, in a copy of the last commit of this repository. */
 const RUNNER = join(ROOT, '.local/runner.sh');
 const RESULT = 'MEASURED ';
@@ -27,8 +28,9 @@ async function findCommit(repository, name) {
 
 /** options: {agents, rounds} as texts. Resolves with the result and the file that has it. */
 export async function startBench(name, options, commits) {
+  if (commits.length > 1 && options.rounds < FEWEST_ROUNDS) throw new Error(`A comparison needs at least ${FEWEST_ROUNDS} rounds.`);
   const {cases, ...about} = await start(name, 'turns.mjs', BENCHES[name].settings(options), commits);
-  return keep(name, {...about, cases});
+  return keep(name, {...about, cases: cases.map(one => ({...one, rows: readRounds(one.rounds)}))});
 }
 
 /** The same for the slow functions of one commit. */
