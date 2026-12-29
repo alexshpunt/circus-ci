@@ -16,6 +16,8 @@ const ORDERS = 200;
 const ROUNDS = 3;
 /** Logs have times down to 0.001 s, and a test of some milliseconds jumps by its whole length. Below this time a jump counts less and less. */
 const FLOOR = 0.1;
+/** GitHub gives the times of jobs and steps in whole seconds. A step of 0 or 1 s jumps by its whole length, and without this it would lift the limit of all series. */
+const CLOCK = 1;
 /** How many runs the usual noise of all series is worth, next to the noise of the one series. It keeps a short quiet row from showing a tiny jump. */
 const PRIOR = 4;
 
@@ -26,6 +28,7 @@ function spread(values) {
 
 /**
  * The place where the values before and after differ most, against their noise: {at, size}. size is below 0 when they fall.
+ * usual: the usual noise, which counts next to that of the values.
  * It compares all runs before a place with all after it, and also only the nearest ones: a test can become slow and later fast again.
  */
 function findJump(values, usual) {
@@ -50,7 +53,7 @@ function findJump(values, usual) {
 
 /** The largest jump that chance shows in any of the series. */
 function findJumpLimit(rows, usual) {
-  return findLimit(ORDERS, mix => Math.max(...rows.map(values => Math.abs(findJump(mix(values), usual).size))));
+  return findLimit(ORDERS, mix => Math.max(...rows.map((values, index) => Math.abs(findJump(mix(values), usual[index]).size))));
 }
 
 /**
@@ -91,12 +94,16 @@ function flatten(values, jumps) {
   });
 }
 
-/** The jumps of each row. A real jump is no noise, but it makes the random orders wild. So the limit comes again from the rows without the jumps found. */
-function findAllJumps(rows) {
+/**
+ * The jumps of each row. A real jump is no noise, but it makes the random orders wild. So the limit comes again from the rows without the jumps found.
+ * finest: for each row the smallest difference that its clock can show. Its noise counts as not smaller than that.
+ */
+function findAllJumps(rows, finest) {
   let jumps = rows.map(() => []);
   for (let round = 0; round < ROUNDS; round++) {
-    const flat = rows.map((row, index) => flatten(row, jumps[index])), usual = median(flat.map(spread)), limit = findJumpLimit(flat, usual);
-    jumps = rows.map(row => findJumps(row, usual, limit));
+    const flat = rows.map((row, index) => flatten(row, jumps[index])), middle = median(flat.map(spread)), usual = finest.map(step => Math.max(middle, step));
+    const limit = findJumpLimit(flat, usual);
+    jumps = rows.map((row, index) => findJumps(row, usual[index], limit));
   }
   return jumps;
 }
@@ -118,7 +125,8 @@ export function findChanges(series) {
     const even = toLog(corrected(one));
     return spread(even) < spread(plain) ? even : plain;
   });
-  const found = findAllJumps(rows);
+  const finest = enough.map(({kind, points}) => kind === 'test' ? 0 : CLOCK / (median(points.map(({seconds}) => seconds)) + FLOOR));
+  const found = findAllJumps(rows, finest);
   return enough.flatMap(({kind, name, points}, index) => {
     const jumps = found[index], edges = [0, ...jumps, points.length];
     const levels = edges.slice(1).map((end, part) => median(points.slice(edges[part], end).map(({seconds}) => seconds)));

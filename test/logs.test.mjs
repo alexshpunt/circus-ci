@@ -72,6 +72,14 @@ test('a planted slowdown shows with the commits around it, and nothing else does
   assert.match(describeChanges('app', 'ci', runs, changes, {limit: 1}), /40 runs from 2026-01-01 .* 40 of them[\s\S]*Slower: 2, the first 1[\s\S]*test 50[\s\S]*Faster: nothing/);
 });
 
+test('steps that take 0 or 1 s by chance do not hide a slowdown', () => {
+  let seed = 5;
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  const steps = () => Array.from({length: 40}, (_, number) => ({name: 'step ' + number, seconds: random() < 0.25 ? 1 : 0}));
+  const runs = makeRuns((number, at) => number === 40 && at >= 25 ? 1.5 : 1).map(run => ({...run, jobs: run.jobs.map(job => ({...job, steps: steps()}))}));
+  assert.deepEqual(findChanges(readSeries(runs)).map(({name}) => name), ['unit / test 40']);
+});
+
 test('a test that is fast again shows only on request', () => {
   const runs = makeRuns((number, at) => number === 40 && at >= 6 && at < 30 ? 3 : 1), changes = findChanges(readSeries(runs));
   assert.equal(changes.length, 2);

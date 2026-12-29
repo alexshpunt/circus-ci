@@ -41,6 +41,7 @@ There is no fixed limit such as "10 % slower". The noise of the runs gives the l
 
 - A change needs at least three runs after it. A small one needs more.
 - A test that failed does not count, because it can have waited for its time limit.
+- GitHub gives the times of jobs and steps in whole seconds. So a step that takes 0 or 1 s by chance shows no change.
 - The browser checks run in parts, and a check can move to another part. So the parts count as one job.
 - Two commits stand at a change, because CI does not run each commit. The cause is a commit between them, or the runner itself.
 
