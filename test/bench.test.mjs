@@ -22,6 +22,12 @@ test('a planted slowdown shows, and only this one', () => {
     /value 7 \| 8\.\d \| 1[12]\.\d \| \*\*\+\d+ %/);
 });
 
+test('one round that the machine slowed down does not hide a slowdown', () => {
+  const slowed = makeRounds(2, {'value 7': 1.5});
+  slowed[4] = Object.fromEntries(Object.entries(slowed[4]).map(([name, value]) => [name, value * 1.7]));
+  assert.deepEqual(differing(makeRounds(1), slowed), ['value 7']);
+});
+
 test('one commit alone gives the median and the range', () => {
   const text = describeBench({title: 'Host', commits: ['a'], cases: [{name: '20 agents', rounds: [[{delay: 1}, {delay: 3}, {delay: 2}]]}]});
   assert.match(text, /\| delay \| 2\.0 \| 1\.0 \| 3\.0 \|/);

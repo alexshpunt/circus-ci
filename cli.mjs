@@ -17,7 +17,7 @@ const HELP = `Usage: node cli.mjs <command>
   show <words>             Each run of the jobs, steps and tests whose name holds the words
   bench host|page <commit> [<commit>]
                            Measures the agent host or the page of a commit, or compares two, on the build machine.
-                           A branch is a commit too. --rounds 5 and, for the host, --agents 20,40 set how much it measures
+                           A branch is a commit too. --rounds 8 and, for the host, --agents 20,40 set how much it measures
   profile host|page <commit>
                            The functions that take the most time, and for the host also those that hold the memory
 
@@ -33,7 +33,7 @@ The history is in .local/runs/, the results of bench in .local/bench/. Both stay
 const {values, positionals: [command, ...words]} = parseArgs({allowPositionals: true, options: {
   runs: {type: 'string', default: '100'}, repo: {type: 'string'}, workflow: {type: 'string'}, last: {type: 'string'}, limit: {type: 'string', default: '15'},
   branches: {type: 'string'}, all: {type: 'boolean'},
-  agents: {type: 'string', default: '20,40'}, rounds: {type: 'string', default: '5'}
+  agents: {type: 'string', default: '20,40'}, rounds: {type: 'string', default: '8'}
 }});
 
 function wholeNumber(name) {

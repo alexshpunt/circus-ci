@@ -1,16 +1,21 @@
 // Compares the measured rounds of two commits. No limit is written here: the rounds change their commits in all possible ways, and a
 // real difference must be larger than what chance shows in 95 of 100 of them.
+// Other work of the machine only makes a round slower. So the slowest quarter of the rounds of each commit does not count.
 import {median} from '../logs/series.mjs';
 
 const TRUST = 0.95;
 /** The clocks and the memory pages are not finer than this share of a value. */
 const FINEST = 0.01;
+const DISTURBED = 1 / 4;
 
 const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
 const spread = (values, middle) => values.reduce((sum, value) => sum + (value - middle) ** 2, 0);
 
+const withoutSlowest = values => values.toSorted((one, other) => one - other).slice(0, values.length - Math.floor(values.length * DISTURBED));
+
 /** The difference against the noise. Above 0 when the second values are larger. */
-function sizeOf(one, two) {
+function sizeOf(...rounds) {
+  const [one, two] = rounds.map(withoutSlowest);
   const [first, second] = [mean(one), mean(two)];
   const noise = Math.sqrt((spread(one, first) + spread(two, second)) / (one.length + two.length - 2));
   return (second - first) / (Math.max(noise, FINEST * Math.max(Math.abs(first), Math.abs(second))) || 1);
