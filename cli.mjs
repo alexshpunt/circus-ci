@@ -1,5 +1,7 @@
 // The command of circus-ci. Run it without arguments to see what it can do.
 import {parseArgs} from 'node:util';
+import {describeBench} from './bench/compare.mjs';
+import {BENCHES, startBench} from './bench/start.mjs';
 import {findChanges} from './logs/changes.mjs';
 import {collect} from './logs/collect.mjs';
 import {describeChanges, describeHistory, describeSlow} from './logs/report.mjs';
@@ -12,6 +14,9 @@ const HELP = `Usage: node cli.mjs <command>
   slow                     The slowest jobs, steps and tests
   changes [--all]          What became slower or faster, and between which commits. --all: also what is fast again
   show <words>             Each run of the jobs, steps and tests whose name holds the words
+  bench host <commit> [<commit>]
+                           Measures the agent host of a commit, or compares two, on the build machine. It takes up to half an hour.
+                           A branch is a commit too. --agents 20,40 and --rounds 5 set how much it measures
 
   --repo app|core          Only this repository
   --workflow ci            Only this workflow
@@ -19,12 +24,13 @@ const HELP = `Usage: node cli.mjs <command>
   --limit 15               The lines of each table
   --branches a,b           Other branches than ${SHARED.join(', ')}. "all" takes each one
 
-The history is in .local/runs/ and stays on this machine.
+The history is in .local/runs/, the results of bench in .local/bench/. Both stay on this machine.
 `;
 
 const {values, positionals: [command, ...words]} = parseArgs({allowPositionals: true, options: {
   runs: {type: 'string', default: '100'}, repo: {type: 'string'}, workflow: {type: 'string'}, last: {type: 'string'}, limit: {type: 'string', default: '15'},
-  branches: {type: 'string'}, all: {type: 'boolean'}
+  branches: {type: 'string'}, all: {type: 'boolean'},
+  agents: {type: 'string', default: '20,40'}, rounds: {type: 'string', default: '5'}
 }});
 
 function wholeNumber(name) {
@@ -81,6 +87,13 @@ const commands = {
     }
     if (count > wholeNumber('limit')) console.error(`${count - wholeNumber('limit')} more names hold "${text}". Write more of the name, or raise --limit.`);
     if (!count) throw new Error(`No job, step or test holds "${text}".`);
+  },
+  async bench() {
+    const [name, ...commits] = words;
+    if (!BENCHES[name] || commits.length < 1 || commits.length > 2) throw new Error(`bench needs ${Object.keys(BENCHES).join(' or ')} and one or two commits, such as: node cli.mjs bench host develop`);
+    if (!/^\d+(,\d+)*$/.test(values.agents)) throw new Error('--agents takes numbers, such as 20,40.');
+    const {result, file} = await startBench(name, [values.agents, String(wholeNumber('rounds'))], commits);
+    console.log(describeBench(result) + '\n\nAll rounds: ' + file);
   }
 };
 
