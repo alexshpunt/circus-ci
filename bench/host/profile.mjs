@@ -1,8 +1,8 @@
 // Shows which functions of the agent host take the processor, and which ones hold the memory at its peak.
-// node bench/host/profile.mjs <program> <agents>. It needs perf and heaptrack.
+// node bench/host/profile.mjs <program> <agents>. It needs perf, heaptrack and c++filt.
 import {execFileSync, spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {existsSync, mkdtempSync, readFileSync, realpathSync, rmSync} from 'node:fs';
+import {existsSync, mkdtempSync, realpathSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {createInterface} from 'node:readline';
@@ -18,8 +18,9 @@ const [program, agents] = process.argv.slice(2);
 const folder = mkdtempSync(join(tmpdir(), 'profile-'));
 const linesOf = stream => createInterface({input: stream, crlfDelay: Infinity});
 
+/** The compiler packs the names of the functions, and c++filt unpacks them. */
 async function collect(command, args, read) {
-  const process = spawn(command, args, {stdio: ['ignore', 'pipe', 'ignore']}), ended = once(process, 'exit'), stacks = [];
+  const process = spawn('bash', ['-o', 'pipefail', '-c', '"$0" "$@" | c++filt', command, ...args], {stdio: ['ignore', 'pipe', 'ignore']}), ended = once(process, 'exit'), stacks = [];
   let rest = [];
   for await (const line of linesOf(process.stdout)) rest.push(line);
   for (const stack of read(rest)) stacks.push(stack);
@@ -39,7 +40,7 @@ async function profileTime() {
   for (const {pid, file, ended} of runs) {
     await ended;
     // The recording has the keepers too, because the host starts them.
-    for (const stack of await collect('perf', ['script', '-i', file, '--pid', pid, '--no-inline', '-F', 'ip,sym'], readPerf)) stacks.push(stack);
+    for (const stack of await collect('perf', ['script', '-i', file, '--pid', pid, '--no-inline', '-F', 'ip,sym,dso'], readPerf)) stacks.push(stack);
   }
   const ranked = rankFunctions(stacks, isOwn);
   return {title: 'Processor', ...ranked, total: (ranked.total / SAMPLES).toFixed(1) + ' s'};
@@ -61,7 +62,7 @@ async function profileMemory() {
   const [raw, whole, folded] = ['heap-' + pids[0], 'heap.txt', 'stacks.txt'].map(name => join(folder, name));
   execFileSync('bash', ['-c', '"$0" < "$1" > "$2"', interpreter, raw, whole], {stdio: ['ignore', 'ignore', 'inherit']});
   execFileSync('heaptrack_print', ['-f', whole, '-F', folded, '--flamegraph-cost-type', 'peak'], {stdio: 'ignore', maxBuffer: 1e9});
-  const ranked = rankFunctions(readFolded(readFileSync(folded, 'utf8').split('\n')), isOwn);
+  const ranked = rankFunctions(await collect('cat', [folded], readFolded), isOwn);
   return {title: 'Memory at its peak', ...ranked, total: (ranked.total / 1e6).toFixed(0) + ' MB'};
 }
 

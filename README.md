@@ -60,7 +60,7 @@ The benchmarks take much processor time, so they do not run on your computer. Wr
 | All | Linux, Node 22.15 or later, Git, and a folder for the job in `TMPDIR` |
 | `host` | `pi-cargo-build` of [native-runner](https://github.com/alexshpunt/native-runner), which builds with a shared cache |
 | `page` | The variables of the [browser checks of Circus](https://github.com/alexshpunt/circus-app/blob/develop/docs/development.md#checks) |
-| `profile host` | `perf` with the right to record, and `heaptrack` |
+| `profile host` | `perf` with the right to record, `heaptrack`, and `c++filt` of binutils 2.36 or later |
 
 The results stay in `.local/bench/`.
 

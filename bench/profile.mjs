@@ -1,12 +1,12 @@
 // Tells which functions take the most, from the stacks of a profiler. A stack is {frames: [outermost, …, innermost], cost}.
 import {writeFileSync} from 'node:fs';
 
-/** The output of: perf script -F ip,sym. Each sample costs 1. */
+/** The output of: perf script -F ip,sym,dso. Each sample costs 1. A library of the system does not tell all its names, so the library stands for them. */
 export function* readPerf(lines) {
   let frames = [];
   for (const line of lines) {
-    const name = line.match(/^\s*[\da-f]+ (.+?)\s*$/)?.[1];
-    if (name) frames.push(shortName(name));
+    const [, name, library] = line.match(/^\s*[\da-f]+ (.+) \((.*)\)\s*$/) ?? [];
+    if (name) frames.push(name === '[unknown]' ? `a function of ${library.split('/').at(-1)}` : shortName(name));
     else if (frames.length) {
       yield {frames: frames.reverse(), cost: 1};
       frames = [];
@@ -15,10 +15,10 @@ export function* readPerf(lines) {
   if (frames.length) yield {frames: frames.reverse(), cost: 1};
 }
 
-/** One line for each stack, as flame graphs take it: outer;inner 12. The type of an array has "; " in its name. */
+/** One line for each stack: outer;inner; 12, as heaptrack writes it. The type of an array has "; " in its name. */
 export function* readFolded(lines) {
   for (const line of lines) {
-    const [, stack, cost] = line.match(/^(.+) (\d+)$/) ?? [];
+    const [, stack, cost] = line.match(/^(.+?);? (\d+)$/) ?? [];
     if (stack && +cost) yield {frames: stack.split(/;(?! )/).map(shortName), cost: +cost};
   }
 }
@@ -35,8 +35,8 @@ export function* readChromium({nodes}, nameOf) {
   }
 }
 
-/** A closure counts as its function. */
-const shortName = name => name.replace(/::h[\da-f]{16}$/, '').replace(/(::\{\{closure\}\}|::\{closure#\d+\})+/g, '');
+/** A closure counts as its function. The hash of a library and the file of a function say nothing to a reader. */
+const shortName = name => name.replace(/ \([^()]+\.rs\)$/, '').replace(/::h[\da-f]{16}$/, '').replace(/(?<=\w)\[[\da-f]{12,16}\]/g, '').replace(/(::\{\{closure\}\}|::\{closure#\d+\})+/g, '');
 
 /**
  * total: the cost of all stacks. itself: the functions by what they cost without the functions that they call.
