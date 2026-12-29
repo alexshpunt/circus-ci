@@ -8,8 +8,9 @@ shift 2
 core=$TMPDIR/core
 git clone --quiet --filter=blob:none --no-checkout https://github.com/alexshpunt/circus-core "$core"
 
-# A profiler needs the names of the functions. All commits get the same settings, so the comparison stays fair.
-export CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=line-tables-only RUSTFLAGS=-Cforce-frame-pointers=yes
+# A profiler needs the names of the functions. With line tables, heaptrack shows names without their module, and inlined functions in the
+# wrong order. All commits get the same settings, so the comparison stays fair.
+export CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=false RUSTFLAGS=-Cforce-frame-pointers=yes
 programs=
 for commit in ${commits//,/ }; do
   program=$TMPDIR/host-$commit
