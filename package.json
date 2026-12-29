@@ -1,0 +1,16 @@
+{
+  "name": "circus-ci",
+  "private": true,
+  "type": "module",
+  "description": "Shows what is slow in the CI of Circus and in Circus itself",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.4"
+  }
+}
