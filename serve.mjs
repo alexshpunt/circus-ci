@@ -14,17 +14,17 @@ const FILES = {'/': ['page.html', 'text/html'], '/page.css': ['page.css', 'text/
 const node = (...args) => run(process.execPath, ['--no-warnings', ...args], {maxBuffer: 1e9}).then(({stdout}) => stdout);
 
 const filesIn = folder => existsSync(folder) ? readdirSync(folder, {recursive: true}).sort().join() : '';
-let known, counting, collecting;
+let counted, collecting;
 
 /** The times of CI. They are counted again only after new runs came. */
 function readCi() {
   const files = filesIn(RUNS);
-  if (known?.files === files) return known.ci;
-  counting ??= node(here('state.mjs')).then(text => {
-    known = {files, ci: JSON.parse(text)};
-    return known.ci;
-  }).finally(() => { counting = undefined; });
-  return counting;
+  if (counted?.files !== files) {
+    const ci = node(here('state.mjs')).then(JSON.parse), own = counted = {files, ci};
+    // The next look tries again after a failure.
+    ci.catch(() => { if (counted === own) counted = undefined; });
+  }
+  return counted.ci;
 }
 
 async function handle(request, response) {

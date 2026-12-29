@@ -59,7 +59,7 @@ The benchmarks take much processor time, so they do not run on your computer. Wr
 | For | Needs |
 | --- | --- |
 | All | Linux, Node 22.15 or later, Git, and a folder for the job in `TMPDIR` |
-| `host` | `pi-cargo-build` of [native-runner](https://github.com/alexshpunt/native-runner), which builds with a shared cache |
+| `host` | Rust, and a program `pi-cargo-build` of your own. It runs the build command after `--` and copies the file of `--stage` out of the target folder. [bench/host/job.sh](bench/host/job.sh) shows its arguments |
 | `page` | The variables of the [browser checks of Circus](https://github.com/alexshpunt/circus-app/blob/develop/docs/development.md#checks) |
 | `profile host` | `perf` with the right to record, `heaptrack`, and `c++filt` of binutils 2.36 or later |
 

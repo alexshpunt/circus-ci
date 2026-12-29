@@ -52,7 +52,7 @@ export function describeBench({title, commits, cases}) {
   const isCompared = commits.length > 1;
   const lines = [`# ${title}`, '', isCompared ? `Before: ${commits[0]}. After: ${commits[1]}.` : `Commit: ${commits[0]}.`];
   for (const {name, rounds, rows} of cases) {
-    lines.push('', `## ${name}, ${rounds[0].length} rounds`, '', isCompared ? '| Value | Before | After | Difference |' : '| Value | Median | Lowest | Highest |', '| --- | --- | --- | --- |');
+    lines.push('', `## ${name}, rounds: ${rounds[0].length}`, '', isCompared ? '| Value | Before | After | Difference |' : '| Value | Median | Lowest | Highest |', '| --- | --- | --- | --- |');
     for (const row of rows) lines.push(`| ${[row.name, ...(isCompared ? tellDifference(row) : [row.before, row.low, row.high].map(digits))].join(' | ')} |`);
   }
   return lines.join('\n');

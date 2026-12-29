@@ -23,6 +23,7 @@ export class Host {
   /** Ends each wait when the host is gone. */
   #waiting = new Set();
   #process;
+  #ended;
   #http;
   #following;
   #lastSeen = 0;
@@ -55,6 +56,7 @@ export class Host {
       stdio: ['pipe', 'ignore', 'inherit'],
       env: {...env, ...this.env, PATH: join(folder, 'bin') + ':' + env.PATH, BENCH_HOST: this.command.join(' '), BENCH_TERMINALS: join(folder, 'terminals')}
     });
+    this.#ended = new Promise(resolve => this.#process.once('exit', resolve));
     for (let tries = 0; ; tries++) {
       try {
         this.#http = connectHttp('http://agents', {createConnection: () => connect(socket)});
@@ -81,37 +83,27 @@ export class Host {
 
   /** Goes on after a break with the lines that are still there, as a window does. */
   async #follow(body) {
-    for (;;) {
-      await this.#read(body);
-      if (this.#isStopping) return;
-      this.breaks++;
-      try {
-        body = await this.#ask('GET', JOURNAL, undefined, {'last-event-id': String(this.#lastSeen)});
-      } catch (error) {
+    try {
+      for (;;) {
+        for await (const piece of piecesOf(body)) this.#read(piece);
         if (this.#isStopping) return;
-        for (const fail of [...this.#waiting]) fail(new Error('The host is gone: ' + error.message));
-        return;
+        this.breaks++;
+        body = await this.#ask('GET', JOURNAL, undefined, {'last-event-id': String(this.#lastSeen)});
       }
+    } catch (error) {
+      if (this.#isStopping) return;
+      for (const fail of [...this.#waiting]) fail(new Error('The live stream of the host ended: ' + error.message, {cause: error}));
     }
   }
 
-  async #read(body) {
-    let rest = '';
-    try {
-      for await (const piece of body.setEncoding('utf8')) {
-        const lines = (rest + piece).split('\n');
-        rest = lines.pop();
-        const seen = performance.timeOrigin + performance.now();
-        for (const line of lines) {
-          if (!line.startsWith('data:')) continue;
-          const event = JSON.parse(line.slice(5));
-          this.#lastSeen = Math.max(this.#lastSeen, event.seq);
-          for (const listen of [...this.#listeners]) listen(event, seen);
-        }
-      }
-    } catch (error) {
-      // The connection ends with the host.
-      if (error instanceof SyntaxError) throw error;
+  /** Gives the whole lines of a piece to the listeners. */
+  #read(lines) {
+    const seen = performance.timeOrigin + performance.now();
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      const event = JSON.parse(line.slice(5));
+      this.#lastSeen = Math.max(this.#lastSeen, event.seq);
+      for (const listen of [...this.#listeners]) listen(event, seen);
     }
   }
 
@@ -194,9 +186,8 @@ export class Host {
 
   async stop() {
     this.#isStopping = true;
-    const ended = new Promise(resolve => this.#process.once('exit', resolve));
     this.#process.stdin.end();
-    await ended;
+    await this.#ended;
     this.#http.destroy();
     // A new start must not find the old reader, which would take the end of its stream for a break.
     await this.#following;
@@ -204,12 +195,25 @@ export class Host {
 
   /** Ends everything and removes the files. */
   async remove() {
-    // A host that crashed has a signal and no exit code.
-    if (this.#process.exitCode === null && !this.#process.signalCode) await this.stop();
+    await this.stop();
     // The agent of a keeper is in the group of the keeper.
     for (const pid of this.#keepers()) process.kill(-pid, 'SIGKILL');
     await wait(100);
     rmSync(this.folder, {recursive: true, force: true, maxRetries: 5});
+  }
+}
+
+/** The whole lines of a stream, as they come: a list for each piece. */
+async function* piecesOf(body) {
+  let rest = '';
+  try {
+    for await (const piece of body.setEncoding('utf8')) {
+      const lines = (rest + piece).split('\n');
+      rest = lines.pop();
+      yield lines;
+    }
+  } catch {
+    // The connection ends with the host. The next request tells if it is gone.
   }
 }
 
