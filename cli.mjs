@@ -14,9 +14,9 @@ const HELP = `Usage: node cli.mjs <command>
   slow                     The slowest jobs, steps and tests
   changes [--all]          What became slower or faster, and between which commits. --all: also what is fast again
   show <words>             Each run of the jobs, steps and tests whose name holds the words
-  bench host <commit> [<commit>]
-                           Measures the agent host of a commit, or compares two, on the build machine. It takes up to half an hour.
-                           A branch is a commit too. --agents 20,40 and --rounds 5 set how much it measures
+  bench host|page <commit> [<commit>]
+                           Measures the agent host or the page of a commit, or compares two, on the build machine.
+                           A branch is a commit too. --rounds 5 and, for the host, --agents 20,40 set how much it measures
 
   --repo app|core          Only this repository
   --workflow ci            Only this workflow
@@ -92,7 +92,7 @@ const commands = {
     const [name, ...commits] = words;
     if (!BENCHES[name] || commits.length < 1 || commits.length > 2) throw new Error(`bench needs ${Object.keys(BENCHES).join(' or ')} and one or two commits, such as: node cli.mjs bench host develop`);
     if (!/^\d+(,\d+)*$/.test(values.agents)) throw new Error('--agents takes numbers, such as 20,40.');
-    const {result, file} = await startBench(name, [values.agents, String(wholeNumber('rounds'))], commits);
+    const {result, file} = await startBench(name, {agents: values.agents, rounds: String(wholeNumber('rounds'))}, commits);
     console.log(describeBench(result) + '\n\nAll rounds: ' + file);
   }
 };

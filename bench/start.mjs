@@ -13,8 +13,10 @@ const RESULTS = join(ROOT, '.local/bench');
 const RUNNER = join(ROOT, '.local/runner.sh');
 const RESULT = 'MEASURED ';
 
+/** settings: the arguments of the job before the commits. */
 export const BENCHES = {
-  host: {title: 'Agent host', repository: 'core', job: 'bench/host/job.sh'}
+  host: {title: 'Agent host', repository: 'core', job: 'bench/host/job.sh', settings: ({agents, rounds}) => [agents, rounds]},
+  page: {title: 'Page', repository: 'app', job: 'bench/page/job.sh', settings: ({rounds}) => [rounds]}
 };
 
 /** The full name of a commit or a branch on GitHub. */
@@ -23,12 +25,12 @@ async function findCommit(repository, name) {
   return stdout.trim();
 }
 
-/** settings: the arguments of the job before the commits. Resolves with the result and the file that has it. */
-export async function startBench(name, settings, commits) {
-  const {title, repository, job} = BENCHES[name];
+/** options: {agents, rounds} as texts. Resolves with the result and the file that has it. */
+export async function startBench(name, options, commits) {
+  const {title, repository, job, settings} = BENCHES[name];
   if (!existsSync(RUNNER)) throw new Error('A benchmark runs on a build machine. Write .local/runner.sh first, as the README describes.');
   const found = await Promise.all(commits.map(commit => findCommit(repository, commit)));
-  const cases = await runJob(['bash', job, ...settings, ...found]);
+  const cases = await runJob(['bash', job, ...settings(options), ...found]);
   const result = {title, commits: found.map(commit => commit.slice(0, 7)), created: new Date().toISOString(), cases};
   mkdirSync(RESULTS, {recursive: true});
   const file = join(RESULTS, `${name}-${result.created.replaceAll(':', '-')}.json`);
