@@ -101,6 +101,9 @@ function findAllJumps(rows) {
   return jumps;
 }
 
+/** A slowdown whose time is back where it was. */
+export const isGone = ({before, after, now}) => after > before && now <= before;
+
 /**
  * The changes of all series, those that cost the most time first: {kind, name, before, after, now, last, first}.
  * last is the last run with the time before, first the first run with the time after. The change came with a commit between them. now is the usual time of the newest runs.

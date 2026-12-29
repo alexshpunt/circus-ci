@@ -10,7 +10,7 @@ import {readResults} from './state.mjs';
 
 const run = promisify(execFile);
 const here = name => fileURLToPath(new URL(name, import.meta.url));
-const FILES = {'/': ['page.html', 'text/html'], '/page.css': ['page.css', 'text/css'], '/page.mjs': ['page.mjs', 'text/javascript']};
+const FILES = {'/': ['page.html', 'text/html'], '/page.css': ['page.css', 'text/css'], '/page.mjs': ['page.mjs', 'text/javascript'], '/numbers.mjs': ['numbers.mjs', 'text/javascript']};
 const node = (...args) => run(process.execPath, ['--no-warnings', ...args], {maxBuffer: 1e9}).then(({stdout}) => stdout);
 
 const filesIn = folder => existsSync(folder) ? readdirSync(folder, {recursive: true}).sort().join() : '';

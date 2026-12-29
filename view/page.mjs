@@ -1,4 +1,6 @@
 // Draws the state of the server: the times of CI, and the results of the benchmarks and profiles.
+import {changeOf, digits, percent} from './numbers.mjs';
+
 const $ = id => document.getElementById(id), main = document.querySelector('main');
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') ?? '';
 /** The address keeps what the user looks at, so it is the same after a reload. */
@@ -12,11 +14,8 @@ function make(what, ...content) {
   node.append(...content);
   return node;
 }
-const digits = value => value.toFixed(value >= 100 ? 0 : value >= 1 ? 1 : 2);
 const seconds = value => value >= 120 ? `${Math.floor(value / 60)} min ${Math.round(value % 60)} s` : digits(value) + ' s';
-const percent = share => (share * 100).toFixed(1) + ' %';
 const dateOf = text => new Date(text).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
-const change = (before, after) => before ? `${after < before ? '−' : '+'}${Math.abs((after / before - 1) * 100).toFixed(0)} %` : 'new';
 
 /** columns: [[title, class]]. A class "number" stands at the right, and "wide" is hidden in a narrow window. */
 function drawTable(columns, rows) {
@@ -86,9 +85,10 @@ function drawCi() {
 const findWorkflow = () => state.ci.find(({repository, workflow}) => `${repository} ${workflow}` === chosen.workflow) ?? state.ci[0];
 
 function drawCase({name, rounds, rows}) {
-  const isCompared = 'after' in rows[0], columns = [['Value', 'name'], [isCompared ? 'Before' : 'Median', 'number'], ...(isCompared ? [['After', 'number'], ['Difference', 'number']] : [])];
-  return drawSection(`${name}, ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`, drawTable(columns, rows.map(({name, before, after, differs}) => [name, digits(before), ...(isCompared ? [digits(after),
-    differs ? make('span.' + (after > before ? 'slower' : 'faster'), change(before, after)) : make('span.same', 'none')] : [])])));
+  const isCompared = 'after' in rows[0], columns = [['Value', 'name'], ...(isCompared ? ['Before', 'After', 'Difference'] : ['Median', 'Lowest', 'Highest']).map(title => [title, 'number'])];
+  const drawDifference = ({before, after, differs}) => differs ? make('span.' + (after > before ? 'slower' : 'faster'), changeOf(before, after)) : make('span.same', 'none');
+  return drawSection(`${name}, ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`, drawTable(columns, rows.map(row => [row.name, digits(row.before),
+    ...(isCompared ? [digits(row.after), drawDifference(row)] : [digits(row.low), digits(row.high)])])));
 }
 
 function drawProfile({title, total, program, itself}) {

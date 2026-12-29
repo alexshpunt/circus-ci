@@ -32,11 +32,20 @@ const HELP = `Usage: node cli.mjs <command>
 The history is in .local/runs/, the results of bench in .local/bench/. Both stay on this machine.
 `;
 
-const {values, positionals: [command, ...words]} = parseArgs({allowPositionals: true, options: {
-  runs: {type: 'string', default: '100'}, repo: {type: 'string'}, workflow: {type: 'string'}, last: {type: 'string'}, limit: {type: 'string', default: '15'},
-  branches: {type: 'string'}, all: {type: 'boolean'},
-  agents: {type: 'string', default: '20,40'}, rounds: {type: 'string', default: '8'}
-}});
+const {values, positionals: [command, ...words]} = readArguments();
+
+function readArguments() {
+  try {
+    return parseArgs({allowPositionals: true, options: {
+      runs: {type: 'string', default: '100'}, repo: {type: 'string'}, workflow: {type: 'string'}, last: {type: 'string'}, limit: {type: 'string', default: '15'},
+      branches: {type: 'string'}, all: {type: 'boolean'},
+      agents: {type: 'string', default: '20,40'}, rounds: {type: 'string', default: '8'}
+    }});
+  } catch (error) {
+    console.error(`${error.message}\n\n${HELP}`);
+    process.exit(2);
+  }
+}
 
 function wholeNumber(name) {
   if (values[name] === undefined) return undefined;
@@ -74,7 +83,7 @@ const commands = {
     }
   },
   slow() {
-    for (const {repository, runs} of chosenRuns(wholeNumber('last') ?? 20)) console.log(describeSlow(repository, runs, wholeNumber('limit')));
+    for (const {repository, workflow, runs} of chosenRuns(wholeNumber('last') ?? 20)) console.log(describeSlow(repository, workflow, runs, wholeNumber('limit')));
   },
   changes() {
     for (const {repository, workflow, runs} of chosenRuns(wholeNumber('last'))) {

@@ -1,7 +1,7 @@
 // What the page shows. As a program it prints the times of CI, because these take some seconds and the server makes them in another process.
 import {pathToFileURL} from 'node:url';
 import {listResults} from './bench/start.mjs';
-import {findChanges} from './logs/changes.mjs';
+import {findChanges, isGone} from './logs/changes.mjs';
 import {findSlow, median, readSeries, SHARED} from './logs/series.mjs';
 import {loadRuns, REPOSITORIES} from './logs/store.mjs';
 
@@ -10,7 +10,7 @@ const LAST = 20, LINES = 30;
 
 function readWorkflow(repository, workflow, runs) {
   const series = readSeries(runs), now = runs.slice(-LAST), slow = findSlow(now), link = 'https://github.com/' + REPOSITORIES[repository];
-  const changes = findChanges(series).filter(({before, after, now}) => after < before || now > before).map(({kind, name, before, after, last, first}) => ({
+  const changes = findChanges(series).filter(change => !isGone(change)).map(({kind, name, before, after, last, first}) => ({
     kind, name, before, after, since: first.created, commits: [last, first].map(({commit}) => commit.slice(0, 7)), link: `${link}/compare/${last.commit}...${first.commit}`,
     times: series.find(one => one.kind === kind && one.name === name).points.map(({run, seconds}) => [run.created, seconds])
   }));

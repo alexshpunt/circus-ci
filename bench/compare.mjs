@@ -2,8 +2,8 @@
 // difference must be larger than what chance shows in 95 of 100 of them.
 // Other work of the machine only makes a round slower. So the slowest quarter of the rounds of each commit does not count.
 import {findLimit} from '../logs/chance.mjs';
-import {digits} from '../logs/report.mjs';
 import {median} from '../logs/series.mjs';
+import {changeOf, digits} from '../view/numbers.mjs';
 
 /** With fewer rounds of each commit there are so few ways to mix them that chance explains even the clearest difference. */
 export const FEWEST_ROUNDS = 4;
@@ -58,7 +58,4 @@ export function describeBench({title, commits, cases}) {
   return lines.join('\n');
 }
 
-function tellDifference({before, after, differs}) {
-  const change = before ? `${after < before ? '−' : '+'}${Math.abs((after / before - 1) * 100).toFixed(0)} %` : 'new';
-  return [digits(before), digits(after), differs ? `**${change}**` : 'none above the noise'];
-}
+const tellDifference = ({before, after, differs}) => [digits(before), digits(after), differs ? `**${changeOf(before, after)}**` : 'none above the noise'];

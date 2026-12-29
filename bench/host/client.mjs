@@ -20,6 +20,8 @@ const JOURNAL = '/journal?native=false';
 
 export class Host {
   #listeners = new Set();
+  /** Ends each wait when the host is gone. */
+  #waiting = new Set();
   #process;
   #http;
   #following;
@@ -87,7 +89,8 @@ export class Host {
         body = await this.#ask('GET', JOURNAL, undefined, {'last-event-id': String(this.#lastSeen)});
       } catch (error) {
         if (this.#isStopping) return;
-        throw error;
+        for (const fail of [...this.#waiting]) fail(new Error('The host is gone: ' + error.message));
+        return;
       }
     }
   }
@@ -121,16 +124,22 @@ export class Host {
   /** The first line from now on that passes the test. */
   next(what, test, seconds = 300) {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        off();
-        reject(new Error(`No ${what} after ${seconds} s`));
-      }, seconds * 1000);
-      const off = this.on(line => {
-        if (!test(line)) return;
+      const end = () => {
         clearTimeout(timer);
         off();
+        this.#waiting.delete(fail);
+      };
+      const fail = error => {
+        end();
+        reject(error);
+      };
+      const timer = setTimeout(() => fail(new Error(`No ${what} after ${seconds} s`)), seconds * 1000);
+      const off = this.on(line => {
+        if (!test(line)) return;
+        end();
         resolve(line);
       });
+      this.#waiting.add(fail);
     });
   }
 
@@ -138,8 +147,8 @@ export class Host {
   async call(method, params) {
     const id = crypto.randomUUID();
     const answer = this.next('answer to ' + method, ({direction, message}) => direction === 'from_agent' && message?.id === id && !message.method);
-    (await this.#ask('POST', `/agents/${AGENT}/messages`, {jsonrpc: '2.0', id, method, params})).resume();
-    const {message: {result, error}} = await answer;
+    const sent = this.#ask('POST', `/agents/${AGENT}/messages`, {jsonrpc: '2.0', id, method, params}).then(body => body.resume());
+    const [{message: {result, error}}] = await Promise.all([answer, sent]);
     if (error) throw new Error(`${method}: ${JSON.stringify(error)}`);
     return result;
   }
@@ -155,8 +164,7 @@ export class Host {
       const {sessionId: session, update} = message?.params ?? {};
       return session === sessionId && update?.sessionUpdate === 'state_update' && update.state === 'idle';
     });
-    await this.call('session/prompt', {sessionId, prompt: [{type: 'text', text: prompt}]});
-    await idle;
+    await Promise.all([idle, this.call('session/prompt', {sessionId, prompt: [{type: 'text', text: prompt}]})]);
   }
 
   /** What the last messages of a chat look like, as a window asks before it opens the chat. */

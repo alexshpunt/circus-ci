@@ -1,4 +1,5 @@
 // Tells which functions take the most, from the stacks of a profiler. A stack is {frames: [outermost, …, innermost], cost}.
+import {percent} from '../view/numbers.mjs';
 
 /** The output of: perf script -F ip,sym,dso. Each sample costs 1. A library of the system does not tell all its names, so the library stands for them. */
 export function* readPerf(lines) {
@@ -55,8 +56,6 @@ export function rankFunctions(stacks, isOwn, limit = 40) {
   const top = costs => [...costs].sort((one, other) => other[1] - one[1]).slice(0, limit).map(([name, cost]) => ({name, own: cost / total, all: all.get(name) / total}));
   return {total, itself: top(itself), program: top(program)};
 }
-
-const percent = share => (share * 100).toFixed(1) + ' %';
 
 /** profiles: [{title, total: 'text', itself, program}] */
 export function describeProfile({title, commits: [commit], profiles}, limit) {

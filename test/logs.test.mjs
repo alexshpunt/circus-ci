@@ -81,7 +81,7 @@ test('a test that is fast again shows only on request', () => {
 
 test('the parts of a group are one job, and a failed test does not change the usual time', () => {
   const runs = makeRuns().slice(0, 3).map((run, at) => ({...run, jobs: [0, 1].map(part => ({name: `browser (${part})`, result: 'success', waited: 0, seconds: 10 + part, steps: [], tests: part ? {} : {chat: {seconds: at ? 5 : 60, passed: at > 0}}}))}));
-  const text = describeSlow('app', runs, 5);
+  const text = describeSlow('app', 'ci', runs, 5);
   assert.match(text, /\| 11\.0 s \|.*browser, the longest part/);
   assert.match(text, /\| 21\.0 s \|.*browser, all parts together/);
   assert.match(text, /\| 5\.0 s \| 5\.0 s \| 5\.0 s \| 3 \| 1 \| browser \/ chat/);
